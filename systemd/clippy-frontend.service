@@ -1,0 +1,14 @@
+[Unit]
+Description=Clippy - Vite Frontend Dev Server
+After=clippy-backend.service
+
+[Service]
+Type=simple
+User=killmlana
+WorkingDirectory=/home/killmlana/windowsSata/Coding/Hackathon/Clippy/frontend
+ExecStart=/usr/bin/npm run dev
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=clippy.target

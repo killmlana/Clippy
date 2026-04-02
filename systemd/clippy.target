@@ -1,0 +1,7 @@
+[Unit]
+Description=Clippy Application Stack
+After=network-online.target
+Wants=clippy-qdrant.service clippy-backend.service clippy-frontend.service
+
+[Install]
+WantedBy=multi-user.target

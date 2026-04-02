@@ -1,0 +1,20 @@
+[Unit]
+Description=Clippy - FastAPI Backend
+After=clippy-qdrant.service network-online.target
+Requires=clippy-qdrant.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=killmlana
+WorkingDirectory=/home/killmlana/windowsSata/Coding/Hackathon/Clippy
+EnvironmentFile=/home/killmlana/windowsSata/Coding/Hackathon/Clippy/.env
+ExecStartPre=/bin/bash -c 'while ss -tlnp 2>/dev/null | grep -q ":8000 "; do sleep 1; done'
+ExecStart=/home/killmlana/windowsSata/Coding/Hackathon/Clippy/.venv/bin/uvicorn main:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=clippy.target

@@ -1,0 +1,33 @@
+[Unit]
+Description=Clippy - Qdrant Vector Database
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=killmlana
+
+# Create container if it doesn't exist (dash ignores failure if it already exists)
+ExecStartPre=-/usr/bin/docker create \
+    -p 6333:6333 -p 6334:6334 \
+    -v /home/killmlana/windowsSata/Coding/Hackathon/Clippy_deprecated/qdrant_storage/qdrant_storage:/qdrant/storage \
+    --name clippy-qdrant \
+    qdrant/qdrant:latest
+
+ExecStart=/usr/bin/docker start clippy-qdrant
+
+# Wait up to 60s for Qdrant healthz
+ExecStartPost=/bin/bash -c '\
+    for i in $(seq 1 60); do \
+        /usr/bin/curl -sf http://localhost:6333/healthz >/dev/null 2>&1 && exit 0; \
+        sleep 1; \
+    done; \
+    exit 1'
+
+ExecStop=/usr/bin/docker stop clippy-qdrant
+TimeoutStartSec=90
+
+[Install]
+WantedBy=clippy.target

@@ -4,11 +4,27 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - .:/app
-    env_file:
-      - .env
+      - ./safebooru_union:/app/safebooru_union:ro
+      - ./app/lib/gemini/gen-lang-client-0048888968-f3cc20fd5951.json:/app/credentials.json:ro
+      - /home/killmlana/windowsSata/uv/cache:/root/.cache/uv
+    environment:
+      - QDRANT_URL=http://qdrant:6333
+      - QDRANT_COLLECTION=safebooru_union_clip
+      - OPENCLIP_MODEL=ViT-bigG-14
+      - OPENCLIP_PRETRAINED=laion2b_s39b_b160k
+      - OPENCLIP_DEVICE=cpu
+      - OPENCLIP_PRECISION=fp32
+      - IMAGES_ROOT=/app/safebooru_union/ALL
+      - GOOGLE_GENAI_USE_VERTEXAI=true
+      - GOOGLE_CLOUD_PROJECT=clippy-471908
+      - GOOGLE_CLOUD_LOCATION=us-central1
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json
+      - GEMINI_VISION_MODEL=gemini-2.5-flash
+      - PROMPT_LOG_LEVEL=DEBUG
+      - ALLOWED_ORIGINS=*
     depends_on:
       - qdrant
+    restart: on-failure
 
   qdrant:
     image: qdrant/qdrant:latest
@@ -16,7 +32,10 @@ services:
       - "6333:6333"
       - "6334:6334"
     volumes:
-      - ./qdrant_storage:/qdrant/storage
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  qdrant_data:
 
 networks:
   default:

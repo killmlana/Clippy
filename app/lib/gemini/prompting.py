@@ -232,21 +232,16 @@ def build_prompt_from_sketch_analysis(
     style_tags: Optional[List[str]] = None,
 ) -> Tuple[str, List[str]]:
     """
-    Construct a robust natural prompt from Gemini 2.5 Flash sketch analysis.
-    Returns (prompt, negatives_list) so callers can also populate Imagen's negativePrompt.
+    Construct a prompt focused on SUBJECT + STYLE only.
+    Spatial details (pose, composition, camera, viewpoint) are left to the
+    control image — specifying them in text fights the scribble reference.
+    Returns (prompt, negatives_list).
     """
     extra_style_words = extra_style_words or []
     style_tags = style_tags or []
     sa = sketch_analysis or {}
 
     subject_summary = sa.get("subject_summary") or "the sketched subject"
-    pose = sa.get("pose_orientation") or ""
-    viewpoint = sa.get("viewpoint") or ""
-    environment = sa.get("environment") or ""
-    composition = sa.get("composition") or ""
-    camera = sa.get("camera") or ""
-    natural_description = sa.get("natural_description") or ""
-    key_objects = sa.get("key_objects") or []
 
     style_cues = sa.get("style_cues_from_lines") or []
     style_notes = sa.get("style_notes") or ""
@@ -258,50 +253,37 @@ def build_prompt_from_sketch_analysis(
 
     parts: List[str] = []
 
+    # Reference anchors — tell Imagen which ref is style vs control
     if mode == "style_customize":
-        parts.append("Follow the pose/lines of [3]. Adopt the style from [2].")
+        parts.append("Adopt the style from [2]. Follow the layout of [3].")
     else:  # subject_transfer
-        parts.append("Preserve subject identity from [1]. Follow the pose/lines of [2].")
+        parts.append("Preserve subject identity from [1]. Follow the layout of [2].")
 
+    # Subject — what to draw
     parts.append(f"Subject: {subject_summary}.")
-    if natural_description:
-        parts.append(f"Sketch intent: {natural_description}")
-    if pose or viewpoint:
-        pieces = [p for p in [pose, viewpoint] if p]
-        parts.append("Orientation & Viewpoint: " + ", ".join(pieces) + ".")
-    if environment:
-        parts.append(f"Environment: {environment}.")
-    if key_objects:
-        parts.append("Key objects: " + _short_list([str(x) for x in key_objects], 8) + ".")
-    if composition:
-        parts.append(f"Composition: {composition}.")
-    if camera:
-        parts.append(f"Camera: {camera}.")
 
+    # Style — how to draw it
     readable_tags = _short_list([t.replace("_", " ") for t in style_tags], 6)
     if readable_tags:
-        parts.append(f"Render explicitly in the intended style: {readable_tags}.")
+        parts.append(f"Style: {readable_tags}.")
 
     style_bundle = _dedup([*style_cues, *style_key_traits, *extra_style_words, *hints_pos])
     negatives = _dedup([*style_negative_notes, *hints_neg])
-
-    # Enforce overrides so chosen style wins over sketch-only cues
     style_bundle, negatives = enforce_style_overrides(style_tags or [], style_bundle, negatives)
 
     if style_notes:
         parts.append(f"Style guidance: {style_notes}.")
     if style_bundle:
-        parts.append("Ensure the output clearly exhibits: " + _short_list(style_bundle, 12) + ".")
+        parts.append("Exhibit: " + _short_list(style_bundle, 12) + ".")
 
     palette_hint = style_palette_hint or hints_pal
     if palette_hint:
-        parts.append(f"Palette hint: {palette_hint}.")
+        parts.append(f"Palette: {palette_hint}.")
 
     if mode == "subject_transfer" and subject_identity_in_ref:
-        parts.append("Maintain identity and distinctive features from [1]; do not invent new identity traits.")
+        parts.append("Maintain identity and distinctive features from [1].")
 
     parts.append(default_negative_prompt())
-    parts.append("High visual fidelity to the sketch geometry and layout. Clean, coherent, and artifact-free output.")
 
     prompt = " ".join(parts)
     try:
